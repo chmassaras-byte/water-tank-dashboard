@@ -55,6 +55,9 @@ body{background:radial-gradient(ellipse 900px 550px at 15% -10%,#173d59 0%,trans
 .pump-actions button:is(#pumpOn,#pumpOff,#valveOn,#valveOff).relay-selected[id$="Off"]:not(:disabled){background:#c62836;color:#fff;border-color:#ff7c84;box-shadow:0 0 16px #ff7c8435}
 .pump-actions button:is(#pumpOn,#pumpOff,#valveOn,#valveOff):not(:disabled):hover{filter:brightness(1.15)}
 </style>
+<style>
+.history{margin-top:20px}.history-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}.history-controls label{display:grid;gap:6px;color:var(--muted);font-size:13px}.history-controls input{background:#10253c;color:var(--white);border:1px solid #3a607a;border-radius:10px;padding:9px;font:inherit}.history-table{overflow-x:auto;margin:12px 0 24px}.history table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px}.history th,.history td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line)}.history th{color:var(--muted)}.history h3{font-size:15px;margin-top:24px}.history button:disabled{opacity:.45;cursor:not-allowed}.history .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:600px){.history .metrics{grid-template-columns:1fr}.history-controls label{flex:1;min-width:130px}}
+</style><script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body><main class="wrap">
 <header class="top"><div><div class="eyebrow">MASSARAS IoT</div><h1>Μέτρηση δεξαμενής και θερμοκρασίας ηλιακού 💧☀️</h1><div class="sub">Απομακρυσμένη Παρακολούθηση — Δροσιά Τριταίας Project</div></div><div class="pill"><span class="dot" id="dot"></span><span id="connection">Φόρτωση...</span></div></header>
@@ -78,29 +81,24 @@ body{background:radial-gradient(ellipse 900px 550px at 15% -10%,#173d59 0%,trans
   <div class="metrics">
     <div class="metric"><div class="label">Τρέχουσα παροχή</div><div class="value" id="flowRate">-- L/min</div></div>
     <div class="metric"><div class="label">Τρέχον / τελευταίο πότισμα</div><div class="value" id="flowSession">-- L</div></div>
-    <div class="metric"><div class="label">Σύνολο από εκκίνηση ESP32</div><div class="value" id="flowTotal">-- L</div></div>
-    <div class="metric"><div class="label">Παλμοί ανά λίτρο</div><div class="value" id="flowCalibration">--</div></div>
   </div>
   <p class="small" id="flowDetail">Εκτιμώμενες μετρήσεις · ανεξάρτητες από τα ρελέ</p>
 </section>
 <section class="card metrics-card"><article class="card"><h2>◉ Τρέχουσες μετρήσεις</h2><div class="metrics"><div class="metric"><div class="label">🌡️ Θερμοκρασία</div><div class="value" id="temp">-- °C</div></div><div class="metric"><div class="label">📏 Απόσταση</div><div class="value" id="distance">-- cm</div></div><div class="metric"><div class="label">📶 Σήμα Wi-Fi</div><div class="value" id="rssi">-- dBm</div></div><div class="metric"><div class="label">💧 Νερό</div><div class="value" id="liters">-- L</div></div></div><p class="small" style="margin-top:18px">Τελευταία μέτρηση: <strong id="updated">—</strong></p><button id="refresh" type="button">↻ Ανανέωση τώρα</button><div id="error" class="error" role="status"></div></article></section>
 
 
-<div class="hero-note"><span>✦</span><span><strong>SMART IoT · Κανόνας V19</strong><br>
-<span>🟢 95–100% &amp; σταθερή για 2′ → αποστολή κάθε 30′</span><br>
-<span>🔵 &lt;95% ή επιβεβαιωμένη μεταβολή → κάθε 30″</span><br>
-<span>☀️ Ο ηλιακός ακολουθεί τη δεξαμενή · Η σελίδα ελέγχει για νέα δεδομένα κάθε 30″</span></span></div>
-<section class="card chart-card"><div class="chart-head"><h2>📈 Ιστορικό μετρήσεων</h2><label class="small">Γράφημα: <select id="field"><option value="field1">Στάθμη (%)</option><option value="field2">Λίτρα (L)</option><option value="field4">Θερμοκρασία (°C)</option><option value="field3">Απόσταση (cm)</option><option value="field5">Wi-Fi (dBm)</option></select></label><label class="small">Μετρήσεις: <select id="count"><option value="100">100</option><option value="300">300</option><option value="500">500</option><option value="1000">1.000</option></select></label></div><div class="chart-wrap"><canvas id="chart" aria-label="Γράφημα ιστορικού" role="img"></canvas></div><div class="small" id="chartInfo">Φόρτωση ιστορικού...</div></section>
-<footer class="foot"><span>© MASSARAS IoT · Smart Dashboard V26 (dual relay + flow) · Powered by ThingSpeak</span><span>Ανανέωση κάθε 30 δευτερόλεπτα · Δημόσια δεδομένα</span></footer>
+
+<section class="card history" id="history"><h2>📋 Ιστορικό νερού</h2><div class="history-controls"><label>Από<input type="date" id="histFrom"></label><label>Έως<input type="date" id="histTo"></label><button id="histLoad" disabled>Ανανέωση</button><button id="histExport" disabled>↓ Excel (.xlsx)</button></div><p class="small" id="histStatus" role="status">Συνδέσου για να δεις το ιστορικό.</p><div class="metrics"><div class="metric"><div class="label">Κατανάλωση σήμερα</div><div class="value" id="histDay">—</div></div><div class="metric"><div class="label">Κατανάλωση μήνα</div><div class="value" id="histMonth">—</div></div><div class="metric"><div class="label">Κατανάλωση έτους</div><div class="value" id="histYear">—</div></div></div><p class="small">Τα σύνολα αφορούν ολοκληρωμένα ποτίσματα και την ημερομηνία έναρξης (ώρα Ελλάδας).</p><h3>Κατανάλωση επιλεγμένου διαστήματος: <span id="histTotal">—</span></h3><div class="history-table"><table><thead><tr><th>Έναρξη</th><th>Λήξη</th><th>Διάρκεια</th><th>Λίτρα</th></tr></thead><tbody id="histFlow"></tbody></table></div><h3>Γεμίσματα και αδειάσματα δεξαμενής</h3><div class="history-table"><table><thead><tr><th>Έναρξη</th><th>Λήξη</th><th>Γεγονός</th><th>Αρχικά L</th><th>Τελικά L</th><th>Μεταβολή L</th></tr></thead><tbody id="histTank"></tbody></table></div></section>
+<footer class="foot"><span>© MASSARAS IoT · Smart Dashboard V28 · Ιστορικό νερού · ThingSpeak + Firebase</span><span>Ανανέωση κάθε 30 δευτερόλεπτα · Δημόσια δεδομένα</span></footer>
 </main><script>
 'use strict';
-const CHANNEL_ID='3568951';const apiUrl=()=>`https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=${$('count').value}`;
+const CHANNEL_ID='3568951';const apiUrl=()=>`https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?results=1`;
 const $=id=>document.getElementById(id);let feeds=[];let lastSuccess=null;
 const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('el-GR',{minimumFractionDigits:d,maximumFractionDigits:d}):'--';
 const num=v=>v===null||v===undefined||v===''?NaN:Number(v);
-const dateLabel=d=>d.toLocaleString('el-GR',{dateStyle:'short',timeStyle:'short'});
+const dateLabel=d=>d.toLocaleString('el-GR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Athens'});
 function setTank(p,l){const valid=Number.isFinite(p);const safe=valid?Math.max(0,Math.min(100,p)):0;const h=safe*2.42,y=259-h;$('waterFill').setAttribute('y',y);$('waterFill').setAttribute('height',h);$('wave').setAttribute('d',valid?`M67 ${y} Q111 ${y-7} 155 ${y} T243 ${y}`:'');$('percentSvg').textContent=valid?`${fmt(p)}%`:'--%';$('litersSvg').textContent=Number.isFinite(l)?`${fmt(l)} L`:'-- L';const label=$('tankStatus');label.textContent=!valid?'Μη διαθέσιμη μέτρηση':p<=15?'Κρίσιμη στάθμη':p<=30?'Χαμηλή στάθμη':'Κανονική στάθμη';label.style.color=!valid?'#9cb4c8':p<=30?'#ff9b85':'#40dfaa'}
-function render(){const f=feeds[feeds.length-1];if(!f)return;const p=num(f.field1),l=num(f.field2),dist=num(f.field3),t=num(f.field4),r=num(f.field5);setTank(p,l);$('liters').textContent=fmt(l)+' L';$('temp').textContent=fmt(t,1)+' °C';$('solarValue').textContent=fmt(t,1)+' °C';const solarStatus=$('solarStatus');solarStatus.textContent=!Number.isFinite(t)?'Μη διαθέσιμη μέτρηση':t>45?'Επιθυμητή θερμοκρασία':'Κάτω από επιθυμητή θερμοκρασία';solarStatus.style.color=!Number.isFinite(t)?'#9cb4c8':t>45?'#40dfaa':'#ffbd79';$('solarBarrelFill').setAttribute('width',Number.isFinite(t)?String(288*Math.max(0,Math.min(1,(t-5)/90))):'0');$('distance').textContent=fmt(dist,1)+' cm';$('rssi').textContent=fmt(r)+' dBm';const when=new Date(f.created_at);$('updated').textContent=Number.isNaN(when.getTime())?'—':dateLabel(when);updateFreshness();drawChart()}
+function render(){const f=feeds[feeds.length-1];if(!f)return;const p=num(f.field1),l=num(f.field2),dist=num(f.field3),t=num(f.field4),r=num(f.field5);setTank(p,l);$('liters').textContent=fmt(l)+' L';$('temp').textContent=fmt(t,1)+' °C';$('solarValue').textContent=fmt(t,1)+' °C';const solarStatus=$('solarStatus');solarStatus.textContent=!Number.isFinite(t)?'Μη διαθέσιμη μέτρηση':t>45?'Επιθυμητή θερμοκρασία':'Κάτω από επιθυμητή θερμοκρασία';solarStatus.style.color=!Number.isFinite(t)?'#9cb4c8':t>45?'#40dfaa':'#ffbd79';$('solarBarrelFill').setAttribute('width',Number.isFinite(t)?String(288*Math.max(0,Math.min(1,(t-5)/90))):'0');$('distance').textContent=fmt(dist,1)+' cm';$('rssi').textContent=fmt(r)+' dBm';const when=new Date(f.created_at);$('updated').textContent=Number.isNaN(when.getTime())?'—':dateLabel(when);updateFreshness()}
 function updateFreshness(){
  const f=feeds[feeds.length-1];if(!f)return;
  const age=Date.now()-new Date(f.created_at).getTime();
@@ -113,14 +111,13 @@ function updateFreshness(){
  $('dot').className='dot '+(recent?'good':'bad');
  $('connection').textContent=recent?(slow?'Κανονικά · 30′':'Κανονικά · 30″'):'Παλαιά δεδομένα';
 }
-function drawChart(){const canvas=$('chart'),rect=canvas.getBoundingClientRect(),w=Math.max(280,rect.width),h=Math.max(170,rect.height),ratio=window.devicePixelRatio||1;canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);const c=canvas.getContext('2d');c.scale(ratio,ratio);c.clearRect(0,0,w,h);const field=$('field').value;const points=feeds.map(f=>({v:num(f[field]),t:new Date(f.created_at).getTime()})).filter(p=>Number.isFinite(p.v)&&Number.isFinite(p.t));$('chartInfo').textContent=`${points.length} μετρήσεις · Τα δεδομένα προέρχονται από το δημόσιο κανάλι ThingSpeak`;if(!points.length){c.fillStyle='#9cb4c8';c.font='14px system-ui';c.fillText('Δεν υπάρχουν ακόμη μετρήσεις για αυτό το πεδίο.',18,h/2);return}const pad={l:52,r:15,t:18,b:32},cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;let min=Math.min(...points.map(p=>p.v)),max=Math.max(...points.map(p=>p.v));if(min===max){min-=1;max+=1}const extra=(max-min)*.12;min-=extra;max+=extra;const t0=points[0].t,t1=points[points.length-1].t;const x=p=>pad.l+(t1===t0?cw/2:(p.t-t0)/(t1-t0)*cw);const y=p=>pad.t+(max-p.v)/(max-min)*ch;c.lineWidth=1;c.font='11px system-ui';for(let i=0;i<=4;i++){const yy=pad.t+ch*i/4;c.strokeStyle='#315069';c.beginPath();c.moveTo(pad.l,yy);c.lineTo(w-pad.r,yy);c.stroke();c.fillStyle='#9cb4c8';c.fillText(fmt(max-(max-min)*i/4,1),3,yy+4)}c.fillStyle='#9cb4c8';c.textAlign='left';c.fillText(new Date(t0).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}),pad.l,h-8);c.textAlign='right';c.fillText(new Date(t1).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'}),w-pad.r,h-8);c.textAlign='left';c.beginPath();points.forEach((p,i)=>i?c.lineTo(x(p),y(p)):c.moveTo(x(p),y(p)));c.strokeStyle='#56d9ff';c.lineWidth=2.8;c.lineJoin='round';c.stroke();const last=points[points.length-1];c.beginPath();c.arc(x(last),y(last),4,0,Math.PI*2);c.fillStyle='#56d9ff';c.fill()}
 async function load(){try{$('refresh').disabled=true;const response=await fetch(apiUrl(),{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.feeds)||!data.feeds.length)throw Error('Δεν υπάρχουν δημοσιευμένες μετρήσεις');feeds=data.feeds;lastSuccess=new Date();$('error').textContent='';render()}catch(e){$('error').textContent='Δεν ήταν δυνατή η ανάκτηση δεδομένων: '+e.message;if(!feeds.length){$('connection').textContent='Χωρίς δεδομένα';$('dot').className='dot bad'}}finally{$('refresh').disabled=false}}
-$('refresh').addEventListener('click',load);$('field').addEventListener('change',drawChart);$('count').addEventListener('change',load);window.addEventListener('resize',drawChart);load();setInterval(load,30000);setInterval(updateFreshness,10000);
+$('refresh').addEventListener('click',load);load();setInterval(load,30000);setInterval(updateFreshness,10000);
 </script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import {getDatabase,ref,set,onValue,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
+import {getDatabase,ref,set,onValue,serverTimestamp,query,orderByChild,startAt,endBefore} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js';
 const config={
  apiKey:'AIzaSyCmiHTj5fCwkJavwLh0lprKM5MesPxxnTQ',
  authDomain:'massaras-water-tank.firebaseapp.com',
@@ -236,8 +233,6 @@ function renderFlow(){
  const format=(x,d)=>Number.isFinite(x)?x.toLocaleString('el-GR',{maximumFractionDigits:d}):'--';
  el('flowRate').textContent=format(fresh?v.litersPerMinute:null,2)+' L/min';
  el('flowSession').textContent=format(v?.sessionLiters,2)+' L';
- el('flowTotal').textContent=format(v?.totalLiters,2)+' L';
- el('flowCalibration').textContent=format(v?.pulsesPerLiter,2);
  el('flowDetail').textContent=(v&&!fresh?'Τελευταίες γνωστές τιμές · ':'')+'Εκτιμώμενες μετρήσεις · ανεξάρτητες από τα ρελέ';
 }
 onAuthStateChanged(auth,user=>{
@@ -246,4 +241,29 @@ onAuthStateChanged(auth,user=>{
  if(user) flowUnsubscribe=onValue(ref(db,'flow/status'),snap=>{flowStatus=snap.val();flowError=false;renderFlow();},()=>{flowStatus=null;flowError=true;renderFlow();});
 });
 setInterval(renderFlow,1000);
+
+const zone='Europe/Athens';
+const dayKey=t=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(t)).filter(p=>p.type!=='literal').reduce((a,p)=>(a[p.type]=p.value,a),{});
+const dayString=t=>{const p=dayKey(t);return `${p.year}-${p.month}-${p.day}`;};
+function midnight(d){const target=Date.parse(d+'T00:00:00Z');let t=target;for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t));const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));t+=target-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);}return t;}
+const nextDay=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+const stamp=t=>new Date(t).toLocaleString('el-GR',{timeZone:zone,dateStyle:'short',timeStyle:'medium'});
+const liters=n=>n.toLocaleString('el-GR',{maximumFractionDigits:2});
+const sum=rows=>rows.reduce((a,r)=>a+r.liters,0);
+const duration=r=>Math.max(0,Math.round((r.endedAt-r.startedAt)/1000));
+const kind=r=>r.type==='filling'?'Γέμισμα':'Άδειασμα';
+let historyStops=[],historyVersion=0,historyFlow=[],historyTank=[],historyReady=false,loadedRange=[];
+function clearHistory(){historyVersion++;historyStops.forEach(f=>f());historyStops=[];historyReady=false;historyFlow=[];historyTank=[];el('histExport').disabled=true;for(const id of ['histDay','histMonth','histYear','histTotal'])el(id).textContent='—';for(const id of ['histFlow','histTank'])el(id).replaceChildren();}
+function tableRows(id,rows,width){const body=el(id);body.replaceChildren();if(!rows.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=width;td.textContent='Δεν υπάρχουν ολοκληρωμένες εγγραφές.';return;}for(const row of rows){const tr=body.insertRow();for(const v of row)tr.insertCell().textContent=v;}}
+function readRows(snap){return Object.values(snap.val()||{}).filter(r=>r&&r.completed===true&&Number.isFinite(r.startedAt)&&Number.isFinite(r.endedAt)).sort((a,b)=>b.startedAt-a.startedAt);}
+function loadHistory(){clearHistory();if(!auth.currentUser)return;const from=el('histFrom').value,to=el('histTo').value;if(!from||!to||from>to){el('histStatus').textContent='Επίλεξε έγκυρο διάστημα.';return;}loadedRange=[from,to];const a=midnight(from),b=midnight(nextDay(to)),today=dayString(Date.now()),year=today.slice(0,4);const y=midnight(year+'-01-01'),ye=midnight((+year+1)+'-01-01');const version=historyVersion;let ready=new Set();el('histStatus').textContent='Φόρτωση ιστορικού…';function watch(path,lo,hi,key,callback){historyStops.push(onValue(query(ref(db,path),orderByChild('startedAt'),startAt(lo),endBefore(hi)),snap=>{if(version!==historyVersion)return;callback(readRows(snap));ready.add(key);if(ready.size===3){historyReady=true;el('histExport').disabled=false;el('histStatus').textContent='Ενημερωμένο ιστορικό · ώρα Ελλάδας';}},()=>{if(version!==historyVersion)return;clearHistory();el('histStatus').textContent='Αποτυχία ανάγνωσης ιστορικού Firebase.';}));}
+watch('irrigationHistory',a,b,'flow',rows=>{historyFlow=rows.filter(r=>Number.isFinite(r.liters));el('histTotal').textContent=liters(sum(historyFlow))+' L';tableRows('histFlow',historyFlow.map(r=>[stamp(r.startedAt),stamp(r.endedAt),duration(r)+' s',liters(r.liters)]),4);});
+watch('tankHistory',a,b,'tank',rows=>{historyTank=rows.filter(r=>Number.isFinite(r.startLiters)&&Number.isFinite(r.endLiters)&&Number.isFinite(r.changeLiters));tableRows('histTank',historyTank.map(r=>[stamp(r.startedAt),stamp(r.endedAt),kind(r),liters(r.startLiters),liters(r.endLiters),liters(r.changeLiters)]),6);});
+watch('irrigationHistory',y,ye,'year',rows=>{rows=rows.filter(r=>Number.isFinite(r.liters));for(const [id,prefix] of [['histDay',today],['histMonth',today.slice(0,7)],['histYear',year]])el(id).textContent=liters(sum(rows.filter(r=>dayString(r.startedAt).startsWith(prefix))))+' L';});}
+const today=dayString(Date.now());el('histFrom').value=today.slice(0,7)+'-01';el('histTo').value=today;el('histLoad').onclick=loadHistory;for(const id of ['histFrom','histTo'])el(id).onchange=()=>{clearHistory();el('histStatus').textContent='Πάτησε Ανανέωση για το νέο διάστημα.';};
+onAuthStateChanged(auth,user=>{el('histLoad').disabled=!user;if(user)loadHistory();else{clearHistory();el('histStatus').textContent='Συνδέσου για να δεις το ιστορικό.';}});
+el('histExport').onclick=()=>{if(!historyReady||!auth.currentUser)return;if(!window.XLSX){el('histStatus').textContent='Δεν φορτώθηκε η βιβλιοθήκη Excel. Ανανέωσε τη σελίδα.';return;}const x=window.XLSX,w=x.utils.book_new();function sheet(name,rows,widths){const ws=x.utils.aoa_to_sheet(rows);ws['!cols']=widths.map(wch=>({wch}));x.utils.book_append_sheet(w,ws,name);}
+sheet('Water Tank',[['Έναρξη (Ελλάδα)','Λήξη (Ελλάδα)','Γεγονός','Αρχικά L','Τελικά L','Μεταβολή L'],...historyTank.map(r=>[stamp(r.startedAt),stamp(r.endedAt),kind(r),r.startLiters,r.endLiters,r.changeLiters])],[24,24,16,15,15,15]);
+sheet('Water Consumption',[['Έναρξη (Ελλάδα)','Λήξη (Ελλάδα)','Διάρκεια (sec)','Λίτρα'],...historyFlow.map(r=>[stamp(r.startedAt),stamp(r.endedAt),duration(r),r.liters])],[24,24,18,16]);const totals=new Map();for(const r of historyFlow){const d=dayString(r.startedAt);for(const [type,k] of [['Ημέρα',d],['Μήνας',d.slice(0,7)],['Έτος',d.slice(0,4)]]){const key=type+'|'+k;const v=totals.get(key)||[type,k,0,0];v[2]++;v[3]+=r.liters;totals.set(key,v);}}sheet('Summary',[['Περίοδος','Ημερομηνία','Ποτίσματα','Λίτρα'],['Σύνολο',loadedRange.join(' έως '),historyFlow.length,sum(historyFlow)],...Array.from(totals.values()).sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]))],[18,30,15,18]);x.writeFile(w,`Water_History_${loadedRange.join('_')}.xlsx`);};
+
 </script></body></html>
