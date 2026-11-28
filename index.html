@@ -96,7 +96,7 @@ const CHANNEL_ID='3568951';const apiUrl=()=>`https://api.thingspeak.com/channels
 const $=id=>document.getElementById(id);let feeds=[];let lastSuccess=null;
 const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('el-GR',{minimumFractionDigits:d,maximumFractionDigits:d}):'--';
 const num=v=>v===null||v===undefined||v===''?NaN:Number(v);
-const dateLabel=d=>d.toLocaleString('el-GR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Athens'});
+const dateLabel=d=>d.toLocaleString('el-GR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Athens',hour12:false});
 function setTank(p,l){const valid=Number.isFinite(p);const safe=valid?Math.max(0,Math.min(100,p)):0;const h=safe*2.42,y=259-h;$('waterFill').setAttribute('y',y);$('waterFill').setAttribute('height',h);$('wave').setAttribute('d',valid?`M67 ${y} Q111 ${y-7} 155 ${y} T243 ${y}`:'');$('percentSvg').textContent=valid?`${fmt(p)}%`:'--%';$('litersSvg').textContent=Number.isFinite(l)?`${fmt(l)} L`:'-- L';const label=$('tankStatus');label.textContent=!valid?'Μη διαθέσιμη μέτρηση':p<=15?'Κρίσιμη στάθμη':p<=30?'Χαμηλή στάθμη':'Κανονική στάθμη';label.style.color=!valid?'#9cb4c8':p<=30?'#ff9b85':'#40dfaa'}
 function render(){const f=feeds[feeds.length-1];if(!f)return;const p=num(f.field1),l=num(f.field2),dist=num(f.field3),t=num(f.field4),r=num(f.field5);setTank(p,l);$('liters').textContent=fmt(l)+' L';$('temp').textContent=fmt(t,1)+' °C';$('solarValue').textContent=fmt(t,1)+' °C';const solarStatus=$('solarStatus');solarStatus.textContent=!Number.isFinite(t)?'Μη διαθέσιμη μέτρηση':t>45?'Επιθυμητή θερμοκρασία':'Κάτω από επιθυμητή θερμοκρασία';solarStatus.style.color=!Number.isFinite(t)?'#9cb4c8':t>45?'#40dfaa':'#ffbd79';$('solarBarrelFill').setAttribute('width',Number.isFinite(t)?String(288*Math.max(0,Math.min(1,(t-5)/90))):'0');$('distance').textContent=fmt(dist,1)+' cm';$('rssi').textContent=fmt(r)+' dBm';const when=new Date(f.created_at);$('updated').textContent=Number.isNaN(when.getTime())?'—':dateLabel(when);updateFreshness()}
 function updateFreshness(){
@@ -247,7 +247,7 @@ const dayKey=t=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',mo
 const dayString=t=>{const p=dayKey(t);return `${p.year}-${p.month}-${p.day}`;};
 function midnight(d){const target=Date.parse(d+'T00:00:00Z');let t=target;for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t));const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));t+=target-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);}return t;}
 const nextDay=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-const stamp=t=>new Date(t).toLocaleString('el-GR',{timeZone:zone,dateStyle:'short',timeStyle:'medium'});
+const stamp=t=>new Date(t).toLocaleString('el-GR',{timeZone:zone,dateStyle:'short',timeStyle:'medium',hour12:false});
 const liters=n=>n.toLocaleString('el-GR',{maximumFractionDigits:2});
 const sum=rows=>rows.reduce((a,r)=>a+r.liters,0);
 const duration=r=>Math.max(0,Math.round((r.endedAt-r.startedAt)/1000));
