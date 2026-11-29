@@ -90,6 +90,7 @@ body{background:radial-gradient(ellipse 900px 550px at 15% -10%,#173d59 0%,trans
 
 
 <section class="card history" id="history"><h2>📋 Ιστορικό νερού</h2><div class="history-controls"><label>Από<input type="date" id="histFrom"></label><label>Έως<input type="date" id="histTo"></label><button id="histLoad" disabled>Ανανέωση</button><button id="histExport" disabled>↓ Excel (.xlsx)</button></div><p class="small" id="histStatus" role="status">Συνδέσου για να δεις το ιστορικό.</p><div class="metrics"><div class="metric"><div class="label">Κατανάλωση σήμερα</div><div class="value" id="histDay">—</div></div><div class="metric"><div class="label">Κατανάλωση μήνα</div><div class="value" id="histMonth">—</div></div><div class="metric"><div class="label">Κατανάλωση έτους</div><div class="value" id="histYear">—</div></div></div><p class="small">Τα σύνολα αφορούν ολοκληρωμένα ποτίσματα και την ημερομηνία έναρξης (ώρα Ελλάδας).</p><h3>Κατανάλωση επιλεγμένου διαστήματος: <span id="histTotal">—</span></h3><div class="history-table"><table><thead><tr><th>Έναρξη</th><th>Λήξη</th><th>Διάρκεια</th><th>Λίτρα</th></tr></thead><tbody id="histFlow"></tbody></table></div><nav class="history-pages" id="histFlowPages" aria-label="Σελιδοποίηση ιστορικού" hidden><span id="histFlowCount" class="small"></span><button type="button" id="histFlowPrev">‹ Προηγούμενη</button><span id="histFlowPage" class="small"></span><button type="button" id="histFlowNext">Επόμενη ›</button></nav><h3>Γεμίσματα και αδειάσματα δεξαμενής</h3><div class="history-table"><table><thead><tr><th>Έναρξη</th><th>Λήξη</th><th>Γεγονός</th><th>Αρχικά L</th><th>Τελικά L</th><th>Μεταβολή L</th></tr></thead><tbody id="histTank"></tbody></table></div><nav class="history-pages" id="histTankPages" aria-label="Σελιδοποίηση ιστορικού" hidden><span id="histTankCount" class="small"></span><button type="button" id="histTankPrev">‹ Προηγούμενη</button><span id="histTankPage" class="small"></span><button type="button" id="histTankNext">Επόμενη ›</button></nav></section>
+<section class="card pump-card"><h2>📶 Κατανάλωση δεδομένων ESP32</h2><div class="metrics"><div class="metric"><div class="label">Αποστολή / λήψη</div><div class="value" id="netSplit">--</div></div><div class="metric"><div class="label">Σύνολο από εκκίνηση</div><div class="value" id="netTotal">--</div></div><div class="metric"><div class="label">Μέσος όρος ημέρας</div><div class="value" id="netDaily">--</div></div><div class="metric"><div class="label">Εκτίμηση 30 ημερών / 20 GB</div><div class="value" id="netMonth">--</div></div></div><p class="small" id="netDetail">Απαιτείται σύνδεση</p></section>
 <footer class="foot"><span>© MASSARAS IoT · Smart Dashboard V29 · Ιστορικό νερού · ThingSpeak + Firebase</span><span>Ανανέωση κάθε 30 δευτερόλεπτα · Δημόσια δεδομένα</span></footer>
 </main><script>
 'use strict';
@@ -242,6 +243,23 @@ onAuthStateChanged(auth,user=>{
  if(user) flowUnsubscribe=onValue(ref(db,'flow/status'),snap=>{flowStatus=snap.val();flowError=false;renderFlow();},()=>{flowStatus=null;flowError=true;renderFlow();});
 });
 setInterval(renderFlow,1000);
+let netUnsubscribe=null;
+onAuthStateChanged(auth,user=>{
+ if(netUnsubscribe) netUnsubscribe(); netUnsubscribe=null;
+ const clear=msg=>{for(const id of ['netSplit','netTotal','netDaily','netMonth']) el(id).textContent='--';el('netDetail').textContent=msg;};
+ clear(user?'Αναμονή δεδομένων':'Απαιτείται σύνδεση');
+ if(user) netUnsubscribe=onValue(ref(db,'networkUsage'),snap=>{
+ const v=snap.val(); if(!v || ![v.txBytes,v.rxBytes,v.sampleSeconds,v.updatedAt].every(Number.isFinite)){clear('Αναμονή δεδομένων');return;}
+ const f=n=>n.toLocaleString('el-GR',{maximumFractionDigits:2});
+ const tx=v.txBytes/1e6,rx=v.rxBytes/1e6,total=tx+rx;
+ el('netSplit').textContent=f(tx)+' / '+f(rx)+' MB';el('netTotal').textContent=f(total)+' MB';
+ const daily=v.sampleSeconds>=3600?total*86400/v.sampleSeconds:null;
+ el('netDaily').textContent=daily===null?'--':f(daily)+' MB';
+ el('netMonth').textContent=daily===null?'--':f(daily*30/1000)+' GB / '+f(daily*30/20000*100)+'%';
+ el('netDetail').textContent='Τελευταία αναφορά: '+new Date(v.updatedAt).toLocaleString('el-GR')+' · Μετρήσεις Wi-Fi (περιλαμβάνουν τοπική κίνηση), μηδενίζονται σε επανεκκίνηση. Εκτίμηση μετά από 1 ώρα.';
+ },()=>clear('Δεν επιτρέπεται η ανάγνωση networkUsage'));
+});
+
 
 const zone='Europe/Athens';
 const dayKey=t=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(t)).filter(p=>p.type!=='literal').reduce((a,p)=>(a[p.type]=p.value,a),{});
