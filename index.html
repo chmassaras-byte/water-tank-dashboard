@@ -232,8 +232,8 @@ function renderFlow(){
  el('flowState').className='pump-state-name '+(fresh&&v.active?'pump-on':'pump-unknown');
  el('flowConnection').textContent=!auth.currentUser?'Απαιτείται σύνδεση':flowError?'Σφάλμα ανάγνωσης Firebase':fresh?'Αναφορά ESP32':'Αναμονή πρόσφατης αναφοράς';
  const format=(x,d)=>Number.isFinite(x)?x.toLocaleString('el-GR',{maximumFractionDigits:d}):'--';
- el('flowRate').textContent=format(fresh?v.litersPerMinute:null,2)+' L/min';
- el('flowSession').textContent=format(v?.sessionLiters,2)+' L';
+ el('flowRate').textContent=format(fresh?v.litersPerMinute:null,0)+' L/min';
+ el('flowSession').textContent=format(v?.sessionLiters,0)+' L';
  el('flowDetail').textContent=(v&&!fresh?'Τελευταίες γνωστές τιμές · ':'')+'Εκτιμώμενες μετρήσεις · ανεξάρτητες από τα ρελέ';
 }
 onAuthStateChanged(auth,user=>{
@@ -249,7 +249,7 @@ const dayString=t=>{const p=dayKey(t);return `${p.year}-${p.month}-${p.day}`;};
 function midnight(d){const target=Date.parse(d+'T00:00:00Z');let t=target;for(let i=0;i<3;i++){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t));const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));t+=target-Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);}return t;}
 const nextDay=d=>new Date(Date.parse(d+'T00:00:00Z')+86400000).toISOString().slice(0,10);
 const stamp=t=>new Date(t).toLocaleString('el-GR',{timeZone:zone,dateStyle:'short',timeStyle:'medium',hour12:false});
-const liters=n=>n.toLocaleString('el-GR',{maximumFractionDigits:2});
+const liters=n=>n.toLocaleString('el-GR',{maximumFractionDigits:0});
 const sum=rows=>rows.reduce((a,r)=>a+r.liters,0);
 const duration=r=>Math.max(0,Math.round((r.endedAt-r.startedAt)/1000));
 const kind=r=>r.type==='filling'?'Γέμισμα':'Άδειασμα';
