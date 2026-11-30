@@ -228,14 +228,14 @@ let flowUnsubscribe=null, flowStatus=null, flowError=false;
 function renderFlow(){
  const v=flowStatus;
  const age=v && typeof v.updatedAt==='number' ? Date.now()-v.updatedAt : Infinity;
- const fresh=!!v && typeof v.active==='boolean' && Number.isFinite(age) && age>=-10000 && age<=(v.active?20000:90000) && !flowError;
+ const fresh=!!v && typeof v.active==='boolean' && Number.isFinite(age) && age>=-10000 && (!v.active || age<=20000) && !flowError;
  el('flowState').textContent=fresh?(v.active?'Ανιχνεύθηκε ροή νερού':'Χωρίς ροή νερού'):'Χωρίς πρόσφατη επιβεβαίωση ροής';
  el('flowState').className='pump-state-name '+(fresh&&v.active?'pump-on':'pump-unknown');
- el('flowConnection').textContent=!auth.currentUser?'Απαιτείται σύνδεση':flowError?'Σφάλμα ανάγνωσης Firebase':fresh?'Αναφορά ESP32':'Αναμονή πρόσφατης αναφοράς';
+ el('flowConnection').textContent=!auth.currentUser?'Απαιτείται σύνδεση':flowError?'Σφάλμα ανάγνωσης Firebase':fresh?(v.active?'Πρόσφατη αναφορά ESP32':'Τελευταία κατάσταση · '+new Date(v.updatedAt).toLocaleString('el-GR')):'Αναμονή πρόσφατης αναφοράς';
  const format=(x,d)=>Number.isFinite(x)?x.toLocaleString('el-GR',{maximumFractionDigits:d}):'--';
  el('flowRate').textContent=format(fresh?v.litersPerMinute:null,0)+' L/min';
  el('flowSession').textContent=format(v?.sessionLiters,0)+' L';
- el('flowDetail').textContent=(v&&!fresh?'Τελευταίες γνωστές τιμές · ':'')+'Εκτιμώμενες μετρήσεις · ανεξάρτητες από τα ρελέ';
+ el('flowDetail').textContent=(v&&!fresh?'Τελευταίες γνωστές τιμές · ':v&&!v.active?'Η αναμονή δεν επιβεβαιώνει σύνδεση ESP32 · ':'')+'Εκτιμώμενες μετρήσεις · ανεξάρτητες από τα ρελέ';
 }
 onAuthStateChanged(auth,user=>{
  if(flowUnsubscribe) flowUnsubscribe();
