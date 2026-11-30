@@ -231,7 +231,7 @@ function renderFlow(){
  const fresh=!!v && typeof v.active==='boolean' && Number.isFinite(age) && age>=-10000 && (!v.active || age<=20000) && !flowError;
  el('flowState').textContent=fresh?(v.active?'Ανιχνεύθηκε ροή νερού':'Χωρίς ροή νερού'):'Χωρίς πρόσφατη επιβεβαίωση ροής';
  el('flowState').className='pump-state-name '+(fresh&&v.active?'pump-on':'pump-unknown');
- el('flowConnection').textContent=!auth.currentUser?'Απαιτείται σύνδεση':flowError?'Σφάλμα ανάγνωσης Firebase':fresh?(v.active?'Πρόσφατη αναφορά ESP32':'Τελευταία κατάσταση · '+new Date(v.updatedAt).toLocaleString('el-GR')):'Αναμονή πρόσφατης αναφοράς';
+ el('flowConnection').textContent=!auth.currentUser?'Απαιτείται σύνδεση':flowError?'Σφάλμα ανάγνωσης Firebase':fresh?(v.active?'Πρόσφατη αναφορά ESP32':'Τελευταία κατάσταση · '+new Date(v.updatedAt).toLocaleString('el-GR',{timeZone:'Europe/Athens',hour12:false})):'Αναμονή πρόσφατης αναφοράς';
  const format=(x,d)=>Number.isFinite(x)?x.toLocaleString('el-GR',{maximumFractionDigits:d}):'--';
  el('flowRate').textContent=format(fresh?v.litersPerMinute:null,0)+' L/min';
  el('flowSession').textContent=format(v?.sessionLiters,0)+' L';
@@ -256,7 +256,7 @@ onAuthStateChanged(auth,user=>{
  const daily=v.sampleSeconds>=3600?total*86400/v.sampleSeconds:null;
  el('netDaily').textContent=daily===null?'--':f(daily)+' MB';
  el('netMonth').textContent=daily===null?'--':f(daily*30/1000)+' GB / '+f(daily*30/20000*100)+'%';
- el('netDetail').textContent='Τελευταία αναφορά: '+new Date(v.updatedAt).toLocaleString('el-GR')+' · Μετρήσεις Wi-Fi (περιλαμβάνουν τοπική κίνηση), μηδενίζονται σε επανεκκίνηση. Εκτίμηση μετά από 1 ώρα.';
+ el('netDetail').textContent='Τελευταία αναφορά: '+new Date(v.updatedAt).toLocaleString('el-GR',{timeZone:'Europe/Athens',hour12:false})+' · Μετρήσεις Wi-Fi (περιλαμβάνουν τοπική κίνηση), μηδενίζονται σε επανεκκίνηση. Εκτίμηση μετά από 1 ώρα.';
  },()=>clear('Δεν επιτρέπεται η ανάγνωση networkUsage'));
 });
 
@@ -270,6 +270,7 @@ const stamp=t=>new Date(t).toLocaleString('el-GR',{timeZone:zone,dateStyle:'shor
 const liters=n=>n.toLocaleString('el-GR',{maximumFractionDigits:0});
 const sum=rows=>rows.reduce((a,r)=>a+r.liters,0);
 const duration=r=>Math.max(0,Math.round((r.endedAt-r.startedAt)/1000));
+const durationLabel=r=>{const t=duration(r),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=t%60,pad=n=>String(n).padStart(2,'0');return h?`${h}ω ${pad(m)}λ ${pad(sec)}δ`:m?`${m}λ ${pad(sec)}δ`:`${sec}δ`;};
 const kind=r=>r.type==='filling'?'Γέμισμα':'Άδειασμα';
 let historyStops=[],historyVersion=0,historyFlow=[],historyTank=[],historyReady=false,loadedRange=[];
 const pageSize=10;const pages={histFlow:0,histTank:0};
@@ -280,7 +281,7 @@ function renderHistoryPage(id){
  const count=rows.length, total=Math.max(1,Math.ceil(count/pageSize));
  pages[id]=Math.max(0,Math.min(pages[id],total-1));
  const start=pages[id]*pageSize, end=Math.min(start+pageSize,count);
- const visible=rows.slice(start,end).map(r=>flow?[stamp(r.startedAt),stamp(r.endedAt),duration(r)+' s',liters(r.liters)]:[stamp(r.startedAt),stamp(r.endedAt),kind(r),liters(r.startLiters),liters(r.endLiters),liters(r.changeLiters)]);
+ const visible=rows.slice(start,end).map(r=>flow?[stamp(r.startedAt),stamp(r.endedAt),durationLabel(r),liters(r.liters)]:[stamp(r.startedAt),stamp(r.endedAt),kind(r),liters(r.startLiters),liters(r.endLiters),liters(r.changeLiters)]);
  tableRows(id,visible,flow?4:6);
  el(id+'Pages').hidden=!count;
  el(id+'Count').textContent=`${count?start+1:0}–${end} από ${count} εγγραφές`;
